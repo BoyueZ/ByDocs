@@ -122,7 +122,7 @@ Primary-layout functional acceptance:
 | GB300 / MXFP8 | 0 / 14 | 0 / 2 |
 | GB300 / NVFP4 | 0 / 15 | 0 / 2 |
 | GB200 / MXFP8 | 0 / 14 | 0 / 2 |
-| GB200 / NVFP4 | 9 / 15 | 0 / 2 |
+| GB200 / NVFP4 | 9 / 15 | 2 / 2 |
 
 Single-node groups cover exact ordinary/MTP2 token parity, raw images, the 12-case serving suite, frame sampling, video, EVS, prefix reuse, prefix + MTP2 + chunking, host offload/restore, multi-adapter LoRA, static EPLB, batch invariance, CUDA graphs and long-context attention. NVFP4 also runs the existing MTP-reference check. Async scheduling is checked in the running executor. Serving covers image chat, multi-turn/multimodal tools, reasoning, budget control and structured output.
 
