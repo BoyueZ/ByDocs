@@ -18,7 +18,7 @@ Columns 1–3 describe the feature and its follow-ups; columns 4–6 explain cha
 | <a id="commit-d2e5ca5f"></a>**KV offload and restore**<br>[d2e5ca5f](https://github.com/BoyueZ/TensorRT-LLM/commit/d2e5ca5f5d702d00b6f8fc9b1175464517583618) | Exercises the existing host-cache tier by limiting the GPU cache, evicting a prefix to host memory and requesting that prefix again. | — | **Tests only**<br>`test_prefix_cache.py` and the functional QA list | The QA checks bytes moved in both directions as well as the restored continuation. Equal answers alone cannot establish that a page was restored. | The engine could recompute the prefix and return the expected tokens while a broken host-to-GPU restore goes undetected. |
 | <a id="commit-e9149751"></a>**Disaggregated prefill and decode**<br>[e9149751](https://github.com/BoyueZ/TensorRT-LLM/commit/e914975173a4e41ae43cea78e0d70185952b98e2) | The V2 model declares how GDP state is split. Python NIXL hands KV, its scales where present, sparse-index pages and a full GDP snapshot from prefill to decode. Compact GDP replay is unsupported in this mode. | [`bf5365f4`](#commit-bf5365f4) disagg grammar rebuild<br>[`73c7d1b9`](#commit-73c7d1b9) reuse Python NIXL validation<br>[`7d066329`](#commit-7d066329) use the merged recurrent declarations<br>[`e84e1f0a`](#commit-e84e1f0a) apply shared validation before the V2-only return | **Required for this model**<br>`models/modeling_utils.py`, `recurrent_state_spec.py`, `pyexecutor/_util.py`, the state-layout guide and multinode QA | Discover the V2 family's state declaration and preserve GDP's explicit convolution sections. Require the existing Python NIXL transport, which transfers every declared state role. | The executor rejects disaggregated startup. Removing that guard alone still leaves decode without the GDP layout it needs to restore the request. |
 | <a id="commit-4f349d14"></a>**Deterministic batch output**<br>[4f349d14](https://github.com/BoyueZ/TensorRT-LLM/commit/4f349d14061ff6395a2a0e7072bd01964c641f47) | In deterministic mode the decoder uses fixed-size row blocks for projections and normalization, then sums TP contributions in rank order in FP32. | [`3c62ef66`](#commit-3c62ef66) reject non-invariant modes<br>[`8973d941`](#commit-8973d941) unify block_m=16, QSA cells<br>[`9c74b815`](#commit-9c74b815) bind row/reduction policy at load; MoE scheduling unchanged | **Tests only**<br>`test_batch_invariance.py` and the functional QA list | The regression compares greedy tokens for the same request alone and in a batch of 16. It catches changes to the order of floating-point operations. | The deterministic path still runs. A future change that makes its tokens depend on other requests in the batch can pass QA. |
-| <a id="commit-71735eb4"></a>**Per-request LoRA**<br>[71735eb4](https://github.com/BoyueZ/TensorRT-LLM/commit/71735eb47b1b87253420505375f9f05e2f936e80) | The decoder applies the adapter selected for each request to the supported projections. Base-model and adapter requests can share a batch with attention TP. | [`3c62ef66`](#commit-3c62ef66) reject under deterministic | **Required for this model**<br>`peft/lora/{loaders,ownership}.py`, `model_config.py` and `pyexecutor/_util.py` | The PEFT loader needs full checkpoint paths to distinguish projections named `q_proj`, and the executor needs the correct layer indices and TP row layout for each adapter. | An adapter can be bound to the wrong projection, and a valid adapter targeting a later decoder layer can fail layer-index validation. |
+| <a id="commit-71735eb4"></a>**Per-request LoRA**<br>[71735eb4](https://github.com/BoyueZ/TensorRT-LLM/commit/71735eb47b1b87253420505375f9f05e2f936e80) | The decoder applies the adapter selected for each request to the supported projections. Base-model and adapter requests can share a batch with attention TP. | [`3c62ef66`](#commit-3c62ef66) reject under deterministic<br>[`9c74b815`](#commit-9c74b815) retain fresh-engine and disk-reload checks for adapter loading | **Required for this model**<br>`peft/lora/{loaders,ownership}.py`, `model_config.py` and `pyexecutor/_util.py` | The PEFT loader needs full checkpoint paths to distinguish projections named `q_proj`, and the executor needs the correct layer indices and TP row layout for each adapter. | An adapter can be bound to the wrong projection, and a valid adapter targeting a later decoder layer can fail layer-index validation. |
 | <a id="commit-47ebacb1"></a>**Expert placement (EPLB)**<br>[47ebacb1](https://github.com/BoyueZ/TensorRT-LLM/commit/47ebacb13558cc1feb7e98793699b5619fc72ac6) | Static placement maps logical experts to configured physical slots using the existing catalog. Despite this historical commit's title, online EPLB is disabled at the current head. | [`bf5365f4`](#commit-bf5365f4) disable online (static only)<br>[`9c74b815`](#commit-9c74b815) catalog static placement, tuple loading; remove dormant online paths<br>[`19594fec`](#commit-19594fec) remove unused host-weight registration and restore shutdown predicate | **Required registration**<br>`moe/fused_moe/moe_load_balancer.py`; no net `_load_balance_env.py` change remains. | Add the decoder architecture to the existing supported-model list so static placement can start. Unused online host-weight storage was removed; the shared shutdown predicate was restored. | Static placement rejects the architecture before loading. Online migration and its shutdown cancellation problem remain a follow-up, rather than a supported path in this PR. |
 | <a id="commit-eb4877f8"></a>**Image chat and captions**<br>[eb4877f8](https://github.com/BoyueZ/TensorRT-LLM/commit/eb4877f84f906bf56a255aea304a44841303ae8a) | The model replicates the vision encoder across decoder ranks, projects image patches into decoder embeddings and places them at the chat template’s image placeholders. The same path accepts raw captions. | [`986f0e79`](#commit-986f0e79) default disable_mm_encoder<br>[`3c62ef66`](#commit-3c62ef66) hashing, tokenize_prompt, dummy rotary<br>[`e298756e`](#commit-e298756e) fast media_model_type<br>[`783ac379`](#commit-783ac379) local RoPE, OpenCV docs<br>[`f7c5c047`](#commit-f7c5c047) VLM-aligned disable_mm_encoder<br>[`9c74b815`](#commit-9c74b815) validate enabled vision configuration before allocation<br>[`2d3f5ece`](#commit-2d3f5ece) reject disabled visual requests at admission | **Required integration and shared input fixes**<br>`inputs/{model_config,registry}.py` and `pyexecutor/config_utils.py`. Earlier edits to `llmapi/llm.py`, executor engine setup and `text_only` processor plumbing were reverted. | Preserve the top-level media identity after extracting the text config. Honor a processor's declared tokenization-cache support and ignore empty media buckets when hashing prefixes. The family itself owns encoder disabling and request rejection. | Composite requests can select the wrong media identity, lose tokenization-cache settings, or raise on empty media buckets. The removed shared encoder-disable plumbing is not required. |
 | <a id="commit-c6ade91d"></a>**Video timestamps**<br>[c6ade91d](https://github.com/BoyueZ/TensorRT-LLM/commit/c6ade91da3ec8b7d5162081339fb4993b7223b01) | The frame reader samples the video. The model projects the selected frames and builds the checkpoint prompt with timestamps derived from their original frame indices. | [`8014c666`](#commit-8014c666) frame limit &amp; video flag | **Docs and tests only**<br>`multi-modality.md`, `test_video.py` and the functional QA list | Document how frames are sampled. Test the source timestamps as well as generation from frame inputs, since a plausible caption alone cannot show that the times were correct. | Video generation remains available. Users lose the sampling instructions, and a change that timestamps frames by sample order can go undetected. |
@@ -90,27 +90,43 @@ Ownership and QA wiring are separate from runtime support: `.github/CODEOWNERS` 
 
 Acceptance source: `e84e1f0a9dac6696f7b022d6b9ace77443126438` (2026-12-07).
 
-| Current-head check | Result |
+| Focused regression check | Result |
 |---|---|
-| Focused regressions on GB300 | 203 CPU + 14 CUDA passed, 0 skipped/failed/errors |
-| Focused regressions on GB200 | 51 shared + 14 CUDA passed, 0 skipped/failed/errors |
-| Native runtime, real model/dataset mounts and accuracy-QA imports | Passed on GB300 and GB200 |
-| Full GSM8K and short/long generation: 27 GB300 layouts | 2/27 passed so far; remaining cases in progress |
-| Full GSM8K and short/long generation: 16 GB200 layouts | 1/16 passed so far; remaining cases in progress |
-| Ordinary/MTP2 exact token parity | Passed on primary GB300 BF16 and GB200 NVFP4, using both 13- and 2,112-token prompts |
-| Raw image captions | Passed on primary GB300 BF16 for the cat and coffee fixtures |
-| Primary-layout feature E2E and disaggregated handoff | In progress |
+| GB300 | 203 CPU + 14 CUDA passed; 0 skipped/failed/errors |
+| GB200 | 51 shared + 14 CUDA passed; 0 skipped/failed/errors |
 
-Current completed accuracy results (each layout uses all 1,319 questions):
+Tested source: `e84e1f0a`. **Partial: 4/43 layouts passed.**
 
-| Platform / weights | Completed / planned layouts | Primary score | Completed layout range |
-|---|---:|---:|---:|
-| GB300 / BF16 | 2/6 | 93.48% | 93.48–93.93% |
-| GB300 / MXFP8 | 0/10 | Pending | Pending |
-| GB300 / NVFP4 | 0/11 | Pending | Pending |
-| GB200 / MXFP8 | 0/6 | Pending | Pending |
-| GB200 / NVFP4 | 1/10 | 92.12% | 92.12% |
+| Platform | Weights / main KV | Passed / planned layouts | Primary GSM8K | Observed layout range |
+|---|---|---:|---:|---:|
+| GB300 | BF16 / BF16 | 2 / 6 | 93.48% | 93.48–93.93% |
+| GB300 | MXFP8 / BF16 | 1 / 10 | 94.31% | 94.31% |
+| GB300 | NVFP4 / NVFP4 | 0 / 11 | Pending | Pending |
+| GB200 | MXFP8 / BF16 | 0 / 6 | Pending | Pending |
+| GB200 | NVFP4 / NVFP4 | 1 / 10 | 92.12% | 92.12% |
 
-Scores average strict and flexible exact match. The primary layout is dense TP4 / MoE TP2×EP2, attention DP off. GB300 BF16 primary counts are 1,233 strict and 1,233 flexible; GB200 NVFP4 primary counts are 1,216 strict and 1,214 flexible. Both pass the unchanged repository threshold and the retained statistical floor (92.08% for BF16; 91.33% for NVFP4). Completed cases retain the historical input/target fingerprint.
+Primary layout: dense TP4, MoE TP2×EP2, attention DP disabled.
 
-The focused regressions cover family routing/request admission, recurrent-state declarations, cache-manager selection, packed-page views, both parser aliases and shutdown behavior. Collection-only results are excluded from pass counts. Historical results are not relabeled as measurements of this head. This is an interim snapshot; the full 43-layout and primary-feature campaigns remain in progress.
+Each accepted layout passed 13-token and 2,112-token generation probes and all 1,319 GSM8K questions (raw five-shot, greedy, 256 new tokens). Scores are the mean of the two extraction filters. Both the repository QA threshold and the unchanged Agent Flow two-standard-error floor passed.
+
+Completed: **5,276 / 56,717 question-evaluations**. These are repeated evaluations of the same 1,319 questions across layouts, not distinct questions.
+
+GB200 BF16 is excluded by the four-GPU memory requirement. Pending cells have no fresh accepted result; historical measurements are not included. This table covers layout/accuracy acceptance; feature results are recorded separately.
+
+Primary-layout functional acceptance:
+
+| Platform / weights | Single-node groups passed / planned | P/D modes passed / planned |
+|---|---:|---:|
+| GB300 / BF16 | 10 / 14 | 0 / 2 |
+| GB300 / MXFP8 | 0 / 14 | 0 / 2 |
+| GB300 / NVFP4 | 0 / 15 | 0 / 2 |
+| GB200 / MXFP8 | 0 / 14 | 0 / 2 |
+| GB200 / NVFP4 | 9 / 15 | 0 / 2 |
+
+Single-node groups cover exact ordinary/MTP2 token parity, raw images, the 12-case serving suite, frame sampling, video, EVS, prefix reuse, prefix + MTP2 + chunking, host offload/restore, multi-adapter LoRA, static EPLB, batch invariance, CUDA graphs and long-context attention. NVFP4 also runs the existing MTP-reference check. Async scheduling is checked in the running executor. Serving covers image chat, multi-turn/multimodal tools, reasoning, budget control and structured output.
+
+The two P/D modes are ordinary full-state handoff and prefix caching + MTP2 + async. Each uses separate four-GPU prefill and decode workers and compares continuation tokens with aggregated deployment.
+
+This is an interim snapshot. Pending or incomplete groups are not counted as passes; the full layout and feature campaigns are still running.
+
+Focused regressions cover family routing/admission, recurrent-state declarations, cache-manager selection, packed-page views, parser aliases and shutdown behavior. Collection-only results are excluded from pass counts. Historical results are not relabeled as measurements of this head.
