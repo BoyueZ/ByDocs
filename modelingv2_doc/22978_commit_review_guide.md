@@ -95,21 +95,21 @@ Acceptance source: `e84e1f0a9dac6696f7b022d6b9ace77443126438` (2026-12-07).
 | GB300 | 203 CPU + 14 CUDA passed; 0 skipped/failed/errors |
 | GB200 | 51 shared + 14 CUDA passed; 0 skipped/failed/errors |
 
-Tested source: `e84e1f0a`. **Partial: 4/43 layouts passed.**
+Tested source: `e84e1f0a`. **Partial: 5/43 layouts passed.**
 
 | Platform | Weights / main KV | Passed / planned layouts | Primary GSM8K | Observed layout range |
 |---|---|---:|---:|---:|
 | GB300 | BF16 / BF16 | 2 / 6 | 93.48% | 93.48–93.93% |
 | GB300 | MXFP8 / BF16 | 1 / 10 | 94.31% | 94.31% |
 | GB300 | NVFP4 / NVFP4 | 0 / 11 | Pending | Pending |
-| GB200 | MXFP8 / BF16 | 0 / 6 | Pending | Pending |
+| GB200 | MXFP8 / BF16 | 1 / 6 | 94.31% | 94.31% |
 | GB200 | NVFP4 / NVFP4 | 1 / 10 | 92.12% | 92.12% |
 
 Primary layout: dense TP4, MoE TP2×EP2, attention DP disabled.
 
 Each accepted layout passed 13-token and 2,112-token generation probes and all 1,319 GSM8K questions (raw five-shot, greedy, 256 new tokens). Scores are the mean of the two extraction filters. Both the repository QA threshold and the unchanged Agent Flow two-standard-error floor passed.
 
-Completed: **5,276 / 56,717 question-evaluations**. These are repeated evaluations of the same 1,319 questions across layouts, not distinct questions.
+Completed: **6,595 / 56,717 question-evaluations**. These are repeated evaluations of the same 1,319 questions across layouts, not distinct questions.
 
 GB200 BF16 is excluded by the four-GPU memory requirement. Pending cells have no fresh accepted result; historical measurements are not included. This table covers layout/accuracy acceptance; feature results are recorded separately.
 
