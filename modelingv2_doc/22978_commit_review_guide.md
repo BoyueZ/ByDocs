@@ -92,11 +92,25 @@ Acceptance source: `e84e1f0a9dac6696f7b022d6b9ace77443126438` (2026-12-07).
 
 | Current-head check | Result |
 |---|---|
-| Focused CPU regressions | 203 passed, 0 skipped/failed/errors |
-| Focused CUDA regressions on GB300 | 14 passed, 0 skipped/failed/errors |
+| Focused regressions on GB300 | 203 CPU + 14 CUDA passed, 0 skipped/failed/errors |
+| Focused regressions on GB200 | 51 shared + 14 CUDA passed, 0 skipped/failed/errors |
 | Native runtime, real model/dataset mounts and accuracy-QA imports | Passed on GB300 and GB200 |
-| Full GSM8K and short/long generation: 27 GB300 layouts | In progress; no completed layout result published yet |
-| Full GSM8K and short/long generation: 16 GB200 layouts | In progress; no completed layout result published yet |
+| Full GSM8K and short/long generation: 27 GB300 layouts | 2/27 passed so far; remaining cases in progress |
+| Full GSM8K and short/long generation: 16 GB200 layouts | 1/16 passed so far; remaining cases in progress |
+| Ordinary/MTP2 exact token parity | Passed on primary GB300 BF16 and GB200 NVFP4, using both 13- and 2,112-token prompts |
+| Raw image captions | Passed on primary GB300 BF16 for the cat and coffee fixtures |
 | Primary-layout feature E2E and disaggregated handoff | In progress |
 
-The 217 executed regressions cover family routing/request admission, recurrent-state declarations, cache-manager selection, packed-page views, both parser aliases and shutdown behavior. Collection-only results are excluded from these pass counts. Historical accuracy and feature results are not relabeled as measurements of this head. Accuracy scores and feature acceptance will be added after the current runs finish.
+Current completed accuracy results (each layout uses all 1,319 questions):
+
+| Platform / weights | Completed / planned layouts | Primary score | Completed layout range |
+|---|---:|---:|---:|
+| GB300 / BF16 | 2/6 | 93.48% | 93.48–93.93% |
+| GB300 / MXFP8 | 0/10 | Pending | Pending |
+| GB300 / NVFP4 | 0/11 | Pending | Pending |
+| GB200 / MXFP8 | 0/6 | Pending | Pending |
+| GB200 / NVFP4 | 1/10 | 92.12% | 92.12% |
+
+Scores average strict and flexible exact match. The primary layout is dense TP4 / MoE TP2×EP2, attention DP off. GB300 BF16 primary counts are 1,233 strict and 1,233 flexible; GB200 NVFP4 primary counts are 1,216 strict and 1,214 flexible. Both pass the unchanged repository threshold and the retained statistical floor (92.08% for BF16; 91.33% for NVFP4). Completed cases retain the historical input/target fingerprint.
+
+The focused regressions cover family routing/request admission, recurrent-state declarations, cache-manager selection, packed-page views, both parser aliases and shutdown behavior. Collection-only results are excluded from pass counts. Historical results are not relabeled as measurements of this head. This is an interim snapshot; the full 43-layout and primary-feature campaigns remain in progress.
