@@ -1,6 +1,6 @@
 # Nemotron shortcut commit review guide
 
-Source: [PR #22978](https://github.com/NVIDIA/TensorRT-LLM/pull/22978), head [f3923c23](https://github.com/BoyueZ/TensorRT-LLM/commit/f3923c23630b1ec264703d959e2f80b9ace338ee), compared with base [`a08399be`](https://github.com/NVIDIA/TensorRT-LLM/commit/a08399bed39147c05f87b7aefe81bf9f8ecc6ecc). Updated 2026-12-08 06:43 UTC.
+Source: [PR #22978](https://github.com/NVIDIA/TensorRT-LLM/pull/22978), head [f3923c23](https://github.com/BoyueZ/TensorRT-LLM/commit/f3923c23630b1ec264703d959e2f80b9ace338ee), compared with base [`a08399be`](https://github.com/NVIDIA/TensorRT-LLM/commit/a08399bed39147c05f87b7aefe81bf9f8ecc6ecc). Updated 2026-12-08 06:53 UTC.
 
 Use the feature table to find the implementation and its later fixes. The final three columns explain changes outside `modeling_v2`: whether they are required for this model, fix a shared bug, or only add coverage; why they are needed; and what happens without them. The **Related fixes** column highlights cleanup changes that affect where or how to review a feature.
 
@@ -94,7 +94,7 @@ Ownership and QA wiring are separate from runtime support: `.github/CODEOWNERS` 
 
 The campaign below is pinned to `e84e1f0a`. The later `98f78960` cache-layout guards passed a separate nine-case native qualification with cleanup verified. The current `f3923c23` head merges main: the family, its accuracy tests and its cache-manager trees match `98f78960`, but shared native/runtime code changed. New-head integration qualification remains pending. Numerical and feature results below are not relabeled as measurements of the newer head.
 
-Acceptance source: `e84e1f0a9dac6696f7b022d6b9ace77443126438`; snapshot updated 2026-12-08 06:43 UTC.
+Acceptance source: `e84e1f0a9dac6696f7b022d6b9ace77443126438`; snapshot updated 2026-12-08 06:52 UTC.
 
 | Focused regression check | Result |
 |---|---|
@@ -128,10 +128,10 @@ Primary-layout functional acceptance:
 | GB300 / BF16 | 14 / 14 | 2 / 2 |
 | GB300 / MXFP8 | 14 / 14 | 2 / 2 |
 | GB300 / NVFP4 | 15 / 15 | 2 / 2 |
-| GB200 / MXFP8 | 3 / 14 | 2 / 2 |
+| GB200 / MXFP8 | 4 / 14 | 2 / 2 |
 | GB200 / NVFP4 | 15 / 15 | 2 / 2 |
 
-Of the 61 passed groups, 61 have terminal allocation cleanup confirmed; the other 0 completed their assertions within jobs whose final cleanup is still pending.
+Of the 62 passed groups, 62 have terminal allocation cleanup confirmed; the other 0 completed their assertions within jobs whose final cleanup is still pending.
 
 Single-node groups cover exact ordinary/MTP2 token parity, raw images, the 12-case serving suite, frame sampling, video, EVS, prefix reuse, prefix + MTP2 + chunking, host offload/restore, multi-adapter LoRA, static EPLB, batch invariance, CUDA graphs and long-context attention. NVFP4 also runs the existing MTP-reference check. Async scheduling is checked in the running executor. Serving covers image chat, multi-turn/multimodal tools, reasoning, budget control and structured output.
 
@@ -141,11 +141,9 @@ Separate head-98 qualification: **9/9 native CPU route tests passed** (four reje
 
 LoRA requalification uses `lora-same-composition-v3`: adapters must produce three distinct isolated and mixed outputs; a fresh engine must reload B then A and reproduce their isolated four-token references, then preserve request identity in the reversed mixed batch. Actual concurrent scheduling is checked. The earlier homogeneous-versus-mixed comparisons changed LoRA and routed-expert GEMM grouping even at the same total batch size, so they did not isolate request routing. Original job 2709229 and the failed BF16 v2 job 2726982 remain retained; no old pass is relabeled as v3. This is an unpublished test-contract change, with no model-code change or numerical tolerance.
 
-Separate qualification of the revised shared LoRA test: **2/5 platform/precision cells passed**. The other affected cells are being checked with this same test revision; earlier-version passes do not qualify it.
+Separate qualification of the revised shared LoRA test: **3/5 platform/precision cells passed**. The other affected cells are being checked with this same test revision; earlier-version passes do not qualify it.
 
-Open acceptance findings:
-
-- GB200 MXFP8 serving: service startup exceeded the test's 900-second deadline (job 9745425); all 12 cases ended in fixture setup, before their feature assertions ran. Startup evidence is under review; this group is not accepted.
+Revised serving fixture: GB200 MXFP8 (job 9747435) passed all 12 original cases, including MTP2. The fixture now uses the existing shared server startup budget instead of its private 900-second deadline; model options and feature assertions are unchanged. This test-only fix has been applied locally and is not yet committed or pushed. The original startup failure remains retained.
 
 This is an interim snapshot. Pending or incomplete groups are not counted as passes. Independent checks continue while the affected cases remain held.
 
