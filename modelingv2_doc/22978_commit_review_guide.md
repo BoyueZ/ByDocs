@@ -1,10 +1,10 @@
 # Nemotron shortcut commit review guide
 
-Source: [PR #22978](https://github.com/NVIDIA/TensorRT-LLM/pull/22978), head [98f78960](https://github.com/BoyueZ/TensorRT-LLM/commit/98f789605c97e025d8168ef133ad5311dfc0e805), compared with base [`8c6d56bb`](https://github.com/NVIDIA/TensorRT-LLM/commit/8c6d56bbed8b8be1594f7dd6150751be1d70e93f). Updated 2026-12-07.
+Source: [PR #22978](https://github.com/NVIDIA/TensorRT-LLM/pull/22978), head [f3923c23](https://github.com/BoyueZ/TensorRT-LLM/commit/f3923c23630b1ec264703d959e2f80b9ace338ee), compared with base [`a08399be`](https://github.com/NVIDIA/TensorRT-LLM/commit/a08399bed39147c05f87b7aefe81bf9f8ecc6ecc). Updated 2026-12-08.
 
 Use the feature table to find the implementation and its later fixes. The final three columns explain changes outside `modeling_v2`: whether they are required for this model, fix a shared bug, or only add coverage; why they are needed; and what happens without them. The **Related fixes** column highlights cleanup changes that affect where or how to review a feature.
 
-This guide covers all 42 commits in the current PR. Historical commit titles can mention work later reverted; the descriptions below state the final behavior. In particular, **EPLB is static only**, QSA variants and packed-view helpers are **family-local**, and no new performance targets are included.
+This guide covers all 43 commits in the current PR. Historical commit titles can mention work later reverted; the descriptions below state the final behavior. In particular, **EPLB is static only**, QSA variants and packed-view helpers are **family-local**, and this bring-up adds no performance targets.
 
 ## Feature implementation and related fixes
 
@@ -74,6 +74,7 @@ Columns 1–3 describe the feature and its follow-ups; columns 4–6 explain cha
 | <a id="commit-eb1e6ca1"></a>**First main synchronization**<br>[eb1e6ca1](https://github.com/BoyueZ/TensorRT-LLM/commit/eb1e6ca151359d191bdd67373baceff0782e9d84) | Merge upstream main and resolve the bring-up integration conflicts. | **Integration only**<br>Shared model/executor integration and existing test lists; see the feature rows for the retained model requirements. | Keep the feature branch compatible with the upstream interfaces at that point in development. | The historical branch diverges from those interfaces; this merge is not a separate feature or performance change. |
 | <a id="commit-d0f41d1d"></a>**Main synchronization and lazy checkpoint names**<br>[d0f41d1d](https://github.com/BoyueZ/TensorRT-LLM/commit/d0f41d1da7aef74e88c9626da1b9f73c7385b6bc) | Merge main and list the checkpoint's literal model_type strings in the existing lazy SafeTensors gate. | **Integration only**<br>`models/checkpoints/hf/weight_loader.py` and merge-conflict integration. | Match the loader's existing string-based gate and avoid eager whole-checkpoint copies on each rank. | The new model is omitted from the lazy-loading gate, increasing host-memory use; merge conflicts remain in the historical branch. |
 | <a id="commit-8dcc715e"></a>**Main synchronization before cleanup**<br>[8dcc715e](https://github.com/BoyueZ/TensorRT-LLM/commit/8dcc715ebc8d738eaa395dbe8811e65e98f14003) | Merge main and reconcile cache-selection and GSM8K reference changes. | **Integration only**<br>Shared cache integration and existing QA references/lists; upstream changes are not attributed to this model. | Preserve both the upstream cache behavior and the new family during conflict resolution. | The historical branch cannot use the then-current upstream interfaces cleanly. The final PR is compared against the current base, not the whole merge. |
+| <a id="commit-f3923c23"></a>**Merge current main**<br>[f3923c23](https://github.com/BoyueZ/TensorRT-LLM/commit/f3923c23630b1ec264703d959e2f80b9ace338ee) | Merge main at a08399be while preserving the family implementation, accuracy tests and family cache-manager trees byte-for-byte relative to 98f78960. | **Merge integration**<br>Shared registrations, configuration/loading, cache construction, serving/parser tables and QA lists. Main's native and runtime updates remain upstream changes. | Combine the family's existing registrations and explicit GDP convolution sections with upstream interfaces, including the shared recurrent-pool geometry support. | The branch remains behind current main. Family tree equality does not qualify the new native/runtime stack; that integration requires separate validation. |
 
 ## Current boundaries and follow-ups
 
@@ -91,47 +92,57 @@ Ownership and QA wiring are separate from runtime support: `.github/CODEOWNERS` 
 
 ## Validation provenance
 
-The campaign below is pinned to `e84e1f0a`. The later `98f78960` commit only adds cache-layout guards and their route tests; its focused native validation is pending. These results are not relabeled as measurements of the newer head.
+The campaign below is pinned to `e84e1f0a`. The later `98f78960` cache-layout guards passed a separate nine-case native qualification with cleanup verified. The current `f3923c23` head merges main: the family, its accuracy tests and its cache-manager trees match `98f78960`, but shared native/runtime code changed. New-head integration qualification remains pending. Numerical and feature results below are not relabeled as measurements of the newer head.
 
-Acceptance source: `e84e1f0a9dac6696f7b022d6b9ace77443126438` (2026-12-07).
+Acceptance source: `e84e1f0a9dac6696f7b022d6b9ace77443126438`; snapshot updated 2026-12-08.
 
 | Focused regression check | Result |
 |---|---|
 | GB300 | 203 CPU + 14 CUDA passed; 0 skipped/failed/errors |
 | GB200 | 51 shared + 14 CUDA passed; 0 skipped/failed/errors |
 
-Tested source: `e84e1f0a`. **Partial: 5/43 layouts passed.**
+Tested source: `e84e1f0a`. **Partial: 10/43 layouts passed.**
 
 | Platform | Weights / main KV | Passed / planned layouts | Primary GSM8K | Observed layout range |
 |---|---|---:|---:|---:|
-| GB300 | BF16 / BF16 | 2 / 6 | 93.48% | 93.48–93.93% |
+| GB300 | BF16 / BF16 | 4 / 6 | 93.48% | 93.33–93.93% |
 | GB300 | MXFP8 / BF16 | 1 / 10 | 94.31% | 94.31% |
-| GB300 | NVFP4 / NVFP4 | 0 / 11 | Pending | Pending |
-| GB200 | MXFP8 / BF16 | 1 / 6 | 94.31% | 94.31% |
-| GB200 | NVFP4 / NVFP4 | 1 / 10 | 92.12% | 92.12% |
+| GB300 | NVFP4 / NVFP4 | 1 / 11 | 91.17% | 91.17% |
+| GB200 | MXFP8 / BF16 | 2 / 6 | 94.31% | 93.37–94.31% |
+| GB200 | NVFP4 / NVFP4 | 2 / 10 | 92.12% | 92.12–92.57% |
 
 Primary layout: dense TP4, MoE TP2×EP2, attention DP disabled.
 
-Each accepted layout passed 13-token and 2,112-token generation probes and all 1,319 GSM8K questions (raw five-shot, greedy, 256 new tokens). Scores are the mean of the two extraction filters. Both the repository QA threshold and the unchanged Agent Flow two-standard-error floor passed.
+Each accepted layout passed 13-token and 2,112-token generation probes and all 1,319 GSM8K questions (raw five-shot, greedy, 256 new tokens). Scores are the mean of the two extraction filters. Both the unchanged repository QA threshold and the approved qualified-baseline-v2 Flow floor passed.
 
-Completed: **6,595 / 56,717 question-evaluations**. These are repeated evaluations of the same 1,319 questions across layouts, not distinct questions.
+Completed: **13,190 / 56,717 question-evaluations**. These are repeated evaluations of the same 1,319 questions across layouts, not distinct questions.
 
-GB200 BF16 is excluded by the four-GPU memory requirement. Pending cells have no fresh accepted result; historical measurements are not included. This table covers layout/accuracy acceptance; feature results are recorded separately.
+The Flow rule remains anchor minus two standard errors. All precisions use the preceding complete 27-layout qualification as their baseline; the repository QA references stay unchanged. The GB300 NVFP4 primary scored 91.17%, below its old 91.33% local floor but above the calibrated 90.71% floor. Its original FAILED/1 wrapper outcome and the 1.0235-percentage-point decrease from the qualified baseline are preserved; acceptance does not establish numerical equivalence.
+
+BF16 does not fit the supported four-GB200 memory envelope. Pending cells have no fresh accepted result; historical measurements are not included. This table covers layout/accuracy acceptance; feature results are recorded separately.
 
 Primary-layout functional acceptance:
 
 | Platform / weights | Single-node groups passed / planned | P/D modes passed / planned |
 |---|---:|---:|
-| GB300 / BF16 | 13 / 14 | 2 / 2 |
-| GB300 / MXFP8 | 0 / 14 | 0 / 2 |
-| GB300 / NVFP4 | 0 / 15 | 0 / 2 |
-| GB200 / MXFP8 | 0 / 14 | 0 / 2 |
-| GB200 / NVFP4 | 9 / 15 | 2 / 2 |
+| GB300 / BF16 | 14 / 14 | 2 / 2 |
+| GB300 / MXFP8 | 13 / 14 | 2 / 2 |
+| GB300 / NVFP4 | 11 / 15 | 2 / 2 |
+| GB200 / MXFP8 | 1 / 14 | 2 / 2 |
+| GB200 / NVFP4 | 15 / 15 | 2 / 2 |
+
+Of the 54 passed groups, 43 have terminal allocation cleanup confirmed; the other 11 completed their assertions within jobs whose final cleanup is still pending.
 
 Single-node groups cover exact ordinary/MTP2 token parity, raw images, the 12-case serving suite, frame sampling, video, EVS, prefix reuse, prefix + MTP2 + chunking, host offload/restore, multi-adapter LoRA, static EPLB, batch invariance, CUDA graphs and long-context attention. NVFP4 also runs the existing MTP-reference check. Async scheduling is checked in the running executor. Serving covers image chat, multi-turn/multimodal tools, reasoning, budget control and structured output.
 
 The two P/D modes are ordinary full-state handoff and prefix caching + MTP2 + async. Each uses separate four-GPU prefill and decode workers and compares continuation tokens with aggregated deployment.
 
-This is an interim snapshot. Pending or incomplete groups are not counted as passes; the full layout and feature campaigns are still running.
+Separate head-98 qualification: **9/9 native CPU route tests passed** (four rejection cases and five default positives). The test step exited 0; its wrapper timed out during filesystem cleanup, and a separate audit verified cleanup. These nine tests are not added to the e84 campaign counts.
+
+Open acceptance findings:
+
+- GB300 MXFP8 multi-adapter LoRA: isolated and mixed-batch greedy outputs differ. The original assertion failed; the cause remains under investigation. No assertion or numerical tolerance was relaxed.
+
+This is an interim snapshot. Pending or incomplete groups are not counted as passes. Independent checks continue while the affected cases remain held.
 
 Focused regressions cover family routing/admission, recurrent-state declarations, cache-manager selection, packed-page views, parser aliases and shutdown behavior. Collection-only results are excluded from pass counts. Historical results are not relabeled as measurements of this head.
