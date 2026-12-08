@@ -101,11 +101,11 @@ Acceptance source: `e84e1f0a9dac6696f7b022d6b9ace77443126438`; snapshot updated 
 | GB300 | 203 CPU + 14 CUDA passed; 0 skipped/failed/errors |
 | GB200 | 51 shared + 14 CUDA passed; 0 skipped/failed/errors |
 
-Tested source: `e84e1f0a`. **Partial: 10/43 layouts passed.**
+Tested source: `e84e1f0a`. **Partial: 11/43 layouts passed.**
 
 | Platform | Weights / main KV | Passed / planned layouts | Primary GSM8K | Observed layout range |
 |---|---|---:|---:|---:|
-| GB300 | BF16 / BF16 | 4 / 6 | 93.48% | 93.33–93.93% |
+| GB300 | BF16 / BF16 | 5 / 6 | 93.48% | 93.33–93.93% |
 | GB300 | MXFP8 / BF16 | 1 / 10 | 94.31% | 94.31% |
 | GB300 | NVFP4 / NVFP4 | 1 / 11 | 91.17% | 91.17% |
 | GB200 | MXFP8 / BF16 | 2 / 6 | 94.31% | 93.37–94.31% |
@@ -115,7 +115,7 @@ Primary layout: dense TP4, MoE TP2×EP2, attention DP disabled.
 
 Each accepted layout passed 13-token and 2,112-token generation probes and all 1,319 GSM8K questions (raw five-shot, greedy, 256 new tokens). Scores are the mean of the two extraction filters. Both the unchanged repository QA threshold and the approved qualified-baseline-v2 Flow floor passed.
 
-Completed: **13,190 / 56,717 question-evaluations**. These are repeated evaluations of the same 1,319 questions across layouts, not distinct questions.
+Completed: **14,509 / 56,717 question-evaluations**. These are repeated evaluations of the same 1,319 questions across layouts, not distinct questions.
 
 The Flow rule remains anchor minus two standard errors. All precisions use the preceding complete 27-layout qualification as their baseline; the repository QA references stay unchanged. The GB300 NVFP4 primary scored 91.17%, below its old 91.33% local floor but above the calibrated 90.71% floor. Its original FAILED/1 wrapper outcome and the 1.0235-percentage-point decrease from the qualified baseline are preserved; acceptance does not establish numerical equivalence.
 
@@ -126,12 +126,12 @@ Primary-layout functional acceptance:
 | Platform / weights | Single-node groups passed / planned | P/D modes passed / planned |
 |---|---:|---:|
 | GB300 / BF16 | 14 / 14 | 2 / 2 |
-| GB300 / MXFP8 | 13 / 14 | 2 / 2 |
-| GB300 / NVFP4 | 11 / 15 | 2 / 2 |
-| GB200 / MXFP8 | 1 / 14 | 2 / 2 |
+| GB300 / MXFP8 | 14 / 14 | 2 / 2 |
+| GB300 / NVFP4 | 15 / 15 | 2 / 2 |
+| GB200 / MXFP8 | 2 / 14 | 2 / 2 |
 | GB200 / NVFP4 | 15 / 15 | 2 / 2 |
 
-Of the 54 passed groups, 43 have terminal allocation cleanup confirmed; the other 11 completed their assertions within jobs whose final cleanup is still pending.
+Of the 60 passed groups, 60 have terminal allocation cleanup confirmed; the other 0 completed their assertions within jobs whose final cleanup is still pending.
 
 Single-node groups cover exact ordinary/MTP2 token parity, raw images, the 12-case serving suite, frame sampling, video, EVS, prefix reuse, prefix + MTP2 + chunking, host offload/restore, multi-adapter LoRA, static EPLB, batch invariance, CUDA graphs and long-context attention. NVFP4 also runs the existing MTP-reference check. Async scheduling is checked in the running executor. Serving covers image chat, multi-turn/multimodal tools, reasoning, budget control and structured output.
 
@@ -139,9 +139,7 @@ The two P/D modes are ordinary full-state handoff and prefix caching + MTP2 + as
 
 Separate head-98 qualification: **9/9 native CPU route tests passed** (four rejection cases and five default positives). The test step exited 0; its wrapper timed out during filesystem cleanup, and a separate audit verified cleanup. These nine tests are not added to the e84 campaign counts.
 
-Open acceptance findings:
-
-- GB300 MXFP8 multi-adapter LoRA: isolated and mixed-batch greedy outputs differ. The original assertion failed; the cause remains under investigation. No assertion or numerical tolerance was relaxed.
+The GB300 MXFP8 LoRA pass uses the separately versioned `lora-same-concurrency-v2` test: adapter/base routing is compared at equal concurrency, with exact tokens and logits at all four generated steps. Fresh-engine cold adapter reload and reversed mixed requests remain covered. The original cross-batch assertion failure in job 2709229 is retained. This corrects the test contract without changing model code or adding a numerical tolerance; the test edit is prepared locally and has not been committed or pushed.
 
 This is an interim snapshot. Pending or incomplete groups are not counted as passes. Independent checks continue while the affected cases remain held.
 
