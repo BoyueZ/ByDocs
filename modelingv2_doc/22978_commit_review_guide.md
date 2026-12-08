@@ -1,6 +1,6 @@
 # Nemotron shortcut commit review guide
 
-Source: [PR #22978](https://github.com/NVIDIA/TensorRT-LLM/pull/22978), head [99a5bf2e](https://github.com/BoyueZ/TensorRT-LLM/commit/99a5bf2e0749bcf893468eb46238d5b75429cede), compared with base [`a08399be`](https://github.com/NVIDIA/TensorRT-LLM/commit/a08399bed39147c05f87b7aefe81bf9f8ecc6ecc). Updated 2026-12-08 10:07 UTC.
+Source: [PR #22978](https://github.com/NVIDIA/TensorRT-LLM/pull/22978), head [99a5bf2e](https://github.com/BoyueZ/TensorRT-LLM/commit/99a5bf2e0749bcf893468eb46238d5b75429cede), compared with base [`a08399be`](https://github.com/NVIDIA/TensorRT-LLM/commit/a08399bed39147c05f87b7aefe81bf9f8ecc6ecc). Updated 2026-12-08 14:59 UTC.
 
 Use the feature table to find the implementation and its later fixes. The final three columns explain changes outside `modeling_v2`: whether they are required for this model, fix a shared bug, or only add coverage; why they are needed; and what happens without them. The **Related fixes** column highlights cleanup changes that affect where or how to review a feature.
 
@@ -95,20 +95,20 @@ Ownership and QA wiring are separate from runtime support: `.github/CODEOWNERS` 
 
 The full matrix below is pinned to `e84e1f0a`. The `98f78960` cache-layout guards passed a separate nine-case native CPU qualification with cleanup verified. The later `f3923c23` main merge preserves the family, its accuracy tests and cache-manager trees, while changing shared native/runtime code. Its matching-runtime qualification is reported separately. Current head `99a5bf2e` changes only diagnostic text at one V2-only NIXL-validation call; source99 focused checks and primary runs are listed separately with their actual source labels. The full matrix is not relabeled as a newer-head measurement.
 
-Acceptance source: `e84e1f0a9dac6696f7b022d6b9ace77443126438`; snapshot updated 2026-12-08 10:07 UTC.
+Acceptance source: `e84e1f0a9dac6696f7b022d6b9ace77443126438`; snapshot updated 2026-12-08 14:59 UTC.
 
 | Focused regression check | Result |
 |---|---|
 | GB300 | 203 CPU + 14 CUDA passed; 0 skipped/failed/errors |
 | GB200 | 51 shared + 14 CUDA passed; 0 skipped/failed/errors |
 
-Tested source: `e84e1f0a`. **Partial: 20/43 layouts passed.**
+Tested source: `e84e1f0a`. **Partial: 31/43 layouts passed.**
 
 | Platform | Weights / main KV | Passed / planned layouts | Primary GSM8K | Observed layout range |
 |---|---|---:|---:|---:|
 | GB300 | BF16 / BF16 | 6 / 6 | 93.48% | 93.33–93.93% |
-| GB300 | MXFP8 / BF16 | 8 / 10 | 94.31% | 93.18–94.31% |
-| GB300 | NVFP4 / NVFP4 | 1 / 11 | 91.17% | 91.17% |
+| GB300 | MXFP8 / BF16 | 10 / 10 | 94.31% | 92.87–94.31% |
+| GB300 | NVFP4 / NVFP4 | 10 / 11 | 91.17% | 91.17–92.72% |
 | GB200 | MXFP8 / BF16 | 3 / 6 | 94.31% | 93.37–94.31% |
 | GB200 | NVFP4 / NVFP4 | 2 / 10 | 92.12% | 92.12–92.57% |
 
@@ -116,11 +116,13 @@ Primary layout: dense TP4, MoE TP2×EP2, attention DP disabled.
 
 Each accepted layout passed 13-token and 2,112-token generation probes and all 1,319 GSM8K questions (raw five-shot, greedy, 256 new tokens). Scores are the mean of the two extraction filters. Both the unchanged repository QA threshold and the approved qualified-baseline-v2 Flow floor passed.
 
-Completed: **26,380 / 56,717 question-evaluations**. These are repeated evaluations of the same 1,319 questions across layouts, not distinct questions.
+Completed: **40,889 / 56,717 question-evaluations**. These are repeated evaluations of the same 1,319 questions across layouts, not distinct questions.
 
 The Flow rule remains anchor minus two standard errors. All precisions use the preceding complete 27-layout qualification as their baseline; the repository QA references stay unchanged. The GB300 NVFP4 primary scored 91.17%, below its old 91.33% local floor but above the calibrated 90.71% floor. Its original FAILED/1 wrapper outcome and the 1.0235-percentage-point decrease from the qualified baseline are preserved; acceptance does not establish numerical equivalence.
 
 BF16 does not fit the supported four-GB200 memory envelope. Pending cells have no fresh accepted result; historical measurements are not included. This table covers layout/accuracy acceptance; feature results are recorded separately.
+
+One GB300 NVFP4 layout (attention TP4, MoE TP4 x EP1) remains excluded: all 1,319 questions completed at 91.32%, above the approved numerical floors, but the old worker failed its superseded Flow gate and one worker's final process exit code is missing. A separate clean run is required under the same approved numerical policy; the original FAILED/1 record and its measured score are retained.
 
 Primary-layout functional acceptance:
 
@@ -129,10 +131,10 @@ Primary-layout functional acceptance:
 | GB300 / BF16 | 14 / 14 | 2 / 2 |
 | GB300 / MXFP8 | 14 / 14 | 2 / 2 |
 | GB300 / NVFP4 | 15 / 15 | 2 / 2 |
-| GB200 / MXFP8 | 4 / 14 | 2 / 2 |
+| GB200 / MXFP8 | 5 / 14 | 2 / 2 |
 | GB200 / NVFP4 | 15 / 15 | 2 / 2 |
 
-Of the 62 passed groups, 62 have terminal allocation cleanup confirmed; the other 0 completed their assertions within jobs whose final cleanup is still pending.
+Of the 63 passed groups, 63 have terminal allocation cleanup confirmed; the other 0 completed their assertions within jobs whose final cleanup is still pending.
 
 Single-node groups cover exact ordinary/MTP2 token parity, raw images, the 12-case serving suite, frame sampling, video, EVS, prefix reuse, prefix + MTP2 + chunking, host offload/restore, multi-adapter LoRA, static EPLB, batch invariance, CUDA graphs and long-context attention. NVFP4 also runs the existing MTP-reference check. Async scheduling is checked in the running executor. Serving covers image chat, multi-turn/multimodal tools, reasoning, budget control and structured output.
 
@@ -158,7 +160,7 @@ Compared with the qualified baselines: BF16 -0.04 percentage points (baseline 93
 
 LoRA requalification uses `lora-same-composition-v3`: adapters must produce three distinct isolated and mixed outputs; a fresh engine must reload B then A and reproduce their isolated four-token references, then preserve request identity in the reversed mixed batch. Actual concurrent scheduling is checked. The earlier homogeneous-versus-mixed comparisons changed LoRA and routed-expert GEMM grouping even at the same total batch size, so they did not isolate request routing. Original job 2709229 and the failed BF16 v2 job 2726982 remain retained; no old pass is relabeled as v3. This is an unpublished test-contract change, with no model-code change or numerical tolerance.
 
-Separate qualification of the revised shared LoRA test: **3/5 platform/precision cells passed**. The other affected cells are being checked with this same test revision; earlier-version passes do not qualify it.
+Separate qualification of the revised shared LoRA test: **4/5 platform/precision cells passed**. The other affected cells are being checked with this same test revision; earlier-version passes do not qualify it.
 
 Revised serving fixture: GB200 MXFP8 (job 9747435) passed all 12 original cases, including MTP2. The fixture now uses the existing shared server startup budget instead of its private 900-second deadline; model options and feature assertions are unchanged. This test-only fix has been applied locally and is not yet committed or pushed. The original startup failure remains retained.
 
