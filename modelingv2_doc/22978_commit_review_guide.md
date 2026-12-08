@@ -1,6 +1,6 @@
 # Nemotron shortcut commit review guide
 
-Source: [PR #22978](https://github.com/NVIDIA/TensorRT-LLM/pull/22978), head [99a5bf2e](https://github.com/BoyueZ/TensorRT-LLM/commit/99a5bf2e0749bcf893468eb46238d5b75429cede), compared with base [`a08399be`](https://github.com/NVIDIA/TensorRT-LLM/commit/a08399bed39147c05f87b7aefe81bf9f8ecc6ecc). Updated 2026-12-08 09:10 UTC.
+Source: [PR #22978](https://github.com/NVIDIA/TensorRT-LLM/pull/22978), head [99a5bf2e](https://github.com/BoyueZ/TensorRT-LLM/commit/99a5bf2e0749bcf893468eb46238d5b75429cede), compared with base [`a08399be`](https://github.com/NVIDIA/TensorRT-LLM/commit/a08399bed39147c05f87b7aefe81bf9f8ecc6ecc). Updated 2026-12-08 09:49 UTC.
 
 Use the feature table to find the implementation and its later fixes. The final three columns explain changes outside `modeling_v2`: whether they are required for this model, fix a shared bug, or only add coverage; why they are needed; and what happens without them. The **Related fixes** column highlights cleanup changes that affect where or how to review a feature.
 
@@ -95,7 +95,7 @@ Ownership and QA wiring are separate from runtime support: `.github/CODEOWNERS` 
 
 The full matrix below is pinned to `e84e1f0a`. The `98f78960` cache-layout guards passed a separate nine-case native CPU qualification with cleanup verified. The later `f3923c23` main merge preserves the family, its accuracy tests and cache-manager trees, while changing shared native/runtime code. Its matching-runtime qualification is reported separately. Current head `99a5bf2e` changes only diagnostic text at one V2-only NIXL-validation call; source99 focused checks and primary runs are listed separately with their actual source labels. The full matrix is not relabeled as a newer-head measurement.
 
-Acceptance source: `e84e1f0a9dac6696f7b022d6b9ace77443126438`; snapshot updated 2026-12-08 09:10 UTC.
+Acceptance source: `e84e1f0a9dac6696f7b022d6b9ace77443126438`; snapshot updated 2026-12-08 09:49 UTC.
 
 | Focused regression check | Result |
 |---|---|
@@ -150,8 +150,11 @@ Separate GB300 primary-layout integration results (native build 3114):
 |---|---|---|---:|
 | `f3923c23` | BF16 / BF16 | dense TP4; MoE TP2 x EP2 | 93.40% |
 | `99a5bf2e` | MXFP8 / BF16 | dense TP4; MoE TP2 x EP2 | 94.09% |
+| `99a5bf2e` | NVFP4 / NVFP4 | dense TP4; MoE TP2 x EP2 | 91.74% |
 
 Each row includes the original short/long generation probes, all 1,319 questions, four-rank runtime evidence and verified final cleanup. These runs use the same approved baseline anchors in separate source-specific receipts; the full frozen-source layout matrix remains a different dataset.
+
+Compared with the qualified baselines: BF16 -0.04 percentage points (baseline 93.44%); NVFP4 -0.45 percentage points (baseline 92.19%). These results pass the fixed acceptance thresholds; this does not prove numerical equivalence.
 
 LoRA requalification uses `lora-same-composition-v3`: adapters must produce three distinct isolated and mixed outputs; a fresh engine must reload B then A and reproduce their isolated four-token references, then preserve request identity in the reversed mixed batch. Actual concurrent scheduling is checked. The earlier homogeneous-versus-mixed comparisons changed LoRA and routed-expert GEMM grouping even at the same total batch size, so they did not isolate request routing. Original job 2709229 and the failed BF16 v2 job 2726982 remain retained; no old pass is relabeled as v3. This is an unpublished test-contract change, with no model-code change or numerical tolerance.
 
