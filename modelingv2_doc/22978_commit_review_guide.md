@@ -143,6 +143,10 @@ The GB300 MXFP8 LoRA pass uses the separately versioned `lora-same-concurrency-v
 
 Separate qualification of the revised shared LoRA test: **1/5 platform/precision cells passed**. The other affected cells are being checked with this same test revision; earlier-version passes do not qualify it.
 
+Open acceptance findings:
+
+- GB300 BF16 revised LoRA test: failed. This test revision remains unqualified for that cell; an earlier-version pass does not override it.
+
 This is an interim snapshot. Pending or incomplete groups are not counted as passes. Independent checks continue while the affected cases remain held.
 
 Focused regressions cover family routing/admission, recurrent-state declarations, cache-manager selection, packed-page views, parser aliases and shutdown behavior. Collection-only results are excluded from pass counts. Historical results are not relabeled as measurements of this head.
