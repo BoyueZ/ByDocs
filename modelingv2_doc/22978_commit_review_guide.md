@@ -1,6 +1,6 @@
 # Nemotron shortcut commit review guide
 
-Source: [PR #22978](https://github.com/NVIDIA/TensorRT-LLM/pull/22978), head [99a5bf2e](https://github.com/BoyueZ/TensorRT-LLM/commit/99a5bf2e0749bcf893468eb46238d5b75429cede), compared with base [`a08399be`](https://github.com/NVIDIA/TensorRT-LLM/commit/a08399bed39147c05f87b7aefe81bf9f8ecc6ecc). Updated 2026-12-08 14:59 UTC.
+Source: [PR #22978](https://github.com/NVIDIA/TensorRT-LLM/pull/22978), head [99a5bf2e](https://github.com/BoyueZ/TensorRT-LLM/commit/99a5bf2e0749bcf893468eb46238d5b75429cede), compared with base [`a08399be`](https://github.com/NVIDIA/TensorRT-LLM/commit/a08399bed39147c05f87b7aefe81bf9f8ecc6ecc). Updated 2026-12-09 01:56 UTC.
 
 Use the feature table to find the implementation and its later fixes. The final three columns explain changes outside `modeling_v2`: whether they are required for this model, fix a shared bug, or only add coverage; why they are needed; and what happens without them. The **Related fixes** column highlights cleanup changes that affect where or how to review a feature.
 
@@ -95,20 +95,20 @@ Ownership and QA wiring are separate from runtime support: `.github/CODEOWNERS` 
 
 The full matrix below is pinned to `e84e1f0a`. The `98f78960` cache-layout guards passed a separate nine-case native CPU qualification with cleanup verified. The later `f3923c23` main merge preserves the family, its accuracy tests and cache-manager trees, while changing shared native/runtime code. Its matching-runtime qualification is reported separately. Current head `99a5bf2e` changes only diagnostic text at one V2-only NIXL-validation call; source99 focused checks and primary runs are listed separately with their actual source labels. The full matrix is not relabeled as a newer-head measurement.
 
-Acceptance source: `e84e1f0a9dac6696f7b022d6b9ace77443126438`; snapshot updated 2026-12-08 14:59 UTC.
+Acceptance source: `e84e1f0a9dac6696f7b022d6b9ace77443126438`; snapshot updated 2026-12-09 01:56 UTC.
 
 | Focused regression check | Result |
 |---|---|
 | GB300 | 203 CPU + 14 CUDA passed; 0 skipped/failed/errors |
 | GB200 | 51 shared + 14 CUDA passed; 0 skipped/failed/errors |
 
-Tested source: `e84e1f0a`. **Partial: 31/43 layouts passed.**
+Tested source: `e84e1f0a`. **Partial: 32/43 layouts passed.**
 
 | Platform | Weights / main KV | Passed / planned layouts | Primary GSM8K | Observed layout range |
 |---|---|---:|---:|---:|
 | GB300 | BF16 / BF16 | 6 / 6 | 93.48% | 93.33–93.93% |
 | GB300 | MXFP8 / BF16 | 10 / 10 | 94.31% | 92.87–94.31% |
-| GB300 | NVFP4 / NVFP4 | 10 / 11 | 91.17% | 91.17–92.72% |
+| GB300 | NVFP4 / NVFP4 | 11 / 11 | 91.17% | 91.17–92.72% |
 | GB200 | MXFP8 / BF16 | 3 / 6 | 94.31% | 93.37–94.31% |
 | GB200 | NVFP4 / NVFP4 | 2 / 10 | 92.12% | 92.12–92.57% |
 
@@ -116,13 +116,13 @@ Primary layout: dense TP4, MoE TP2×EP2, attention DP disabled.
 
 Each accepted layout passed 13-token and 2,112-token generation probes and all 1,319 GSM8K questions (raw five-shot, greedy, 256 new tokens). Scores are the mean of the two extraction filters. Both the unchanged repository QA threshold and the approved qualified-baseline-v2 Flow floor passed.
 
-Completed: **40,889 / 56,717 question-evaluations**. These are repeated evaluations of the same 1,319 questions across layouts, not distinct questions.
+Completed: **42,208 / 56,717 question-evaluations**. These are repeated evaluations of the same 1,319 questions across layouts, not distinct questions.
 
 The Flow rule remains anchor minus two standard errors. All precisions use the preceding complete 27-layout qualification as their baseline; the repository QA references stay unchanged. The GB300 NVFP4 primary scored 91.17%, below its old 91.33% local floor but above the calibrated 90.71% floor. Its original FAILED/1 wrapper outcome and the 1.0235-percentage-point decrease from the qualified baseline are preserved; acceptance does not establish numerical equivalence.
 
 BF16 does not fit the supported four-GB200 memory envelope. Pending cells have no fresh accepted result; historical measurements are not included. This table covers layout/accuracy acceptance; feature results are recorded separately.
 
-One GB300 NVFP4 layout (attention TP4, MoE TP4 x EP1) remains excluded: all 1,319 questions completed at 91.32%, above the approved numerical floors, but the old worker failed its superseded Flow gate and one worker's final process exit code is missing. A separate clean run is required under the same approved numerical policy; the original FAILED/1 record and its measured score are retained.
+The separate clean run for nvfp4-w4-attn-tp-moe-tp4-ep1 (job 2749182) uses the same approved numerical policy and verifies every process exit0. Earlier job 2745802 remains FAILED/1 at 91.32% with an unknown rank-3 process exit; its measured score and failed closeout are not relabeled as a pass.
 
 Primary-layout functional acceptance:
 
